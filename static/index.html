@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Soil Watering System - Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Chart.js untuk grafik data sensor -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- MQTT.js untuk update WebSocket realtime langsung ke browser -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="container header-container">
+      <div class="logo-group">
+        <span class="icon">🌱</span>
+        <div>
+          <h1>Smart Soil System</h1>
+          <p class="subtitle">Sistem Monitoring & Penyiraman Otomatis</p>
+        </div>
+      </div>
+      <div class="status-group">
+        <span id="mqtt-badge" class="badge badge-disconnected">MQTT: Terputus</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    <!-- GRID KARTU STATUS REALTIME -->
+    <section class="grid-cards">
+      
+      <!-- Kartu Kelembapan Realtime -->
+      <div class="card card-moisture">
+        <div class="card-title">Kelembapan Tanah</div>
+        <div class="moisture-display">
+          <span id="moisture-val">--</span><span class="unit">%</span>
+        </div>
+        
+        <div class="progress-bar-bg">
+          <div id="moisture-bar" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+
+        <div class="card-footer">
+          <span>Status Tanah:</span>
+          <span id="soil-status-badge" class="badge badge-neutral">--</span>
+        </div>
+      </div>
+
+      <!-- Kartu Status Perangkat (Pompa & Mode) -->
+      <div class="card card-pump">
+        <div class="card-title">Status Perangkat</div>
+        
+        <div class="device-row">
+          <span>Pompa Air:</span>
+          <span id="pump-badge" class="badge badge-off">OFF</span>
+        </div>
+        
+        <div class="device-row">
+          <span>Mode Sistem:</span>
+          <span id="mode-badge" class="badge badge-neutral">AUTO</span>
+        </div>
+
+        <div class="device-row">
+          <span>Arsitektur Backend:</span>
+          <span class="badge-mini">Python OOP (Class)</span>
+        </div>
+
+        <div class="card-footer text-muted">
+          Pembaruan Terakhir: <span id="last-update">--:--:--</span>
+        </div>
+      </div>
+
+      <!-- Kartu Kontrol Manual -->
+      <div class="card card-control">
+        <div class="card-title">Kontrol Pompa & Mode</div>
+        <p class="control-desc">Kirim perintah kontrol ke ESP32 melalui MQTT:</p>
+        
+        <div class="control-actions">
+          <button id="btn-toggle-mode" class="btn btn-secondary" onclick="toggleMode()">
+            Ubah ke MANUAL
+          </button>
+          <button id="btn-siram" class="btn btn-primary" onclick="togglePump()" disabled>
+            Nyalakan Pompa
+          </button>
+        </div>
+
+        <small id="control-hint" class="hint-text">*Ubah ke mode MANUAL untuk mengendalikan pompa secara bebas.</small>
+      </div>
+
+    </section>
+
+    <!-- STATISTIK (DARI CLASS SoilAnalyzer) -->
+    <section class="stats-row">
+      <div class="stat-box">
+        <span class="stat-label">Rata-rata</span>
+        <span id="stat-avg" class="stat-val">-- %</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Minimum</span>
+        <span id="stat-min" class="stat-val">-- %</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Maksimum</span>
+        <span id="stat-max" class="stat-val">-- %</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Tren Kelembapan</span>
+        <span id="stat-trend" class="stat-val">--</span>
+      </div>
+    </section>
+
+    <!-- GRAFIK MONITORING KELEMBAPAN -->
+    <section class="card chart-card">
+      <div class="card-header-flex">
+        <div class="card-title">Grafik Riwayat Kelembapan Realtime</div>
+        <button class="btn btn-sm" onclick="loadHistory()">Muat Ulang Grafik</button>
+      </div>
+      <div class="chart-container">
+        <canvas id="historyChart"></canvas>
+      </div>
+    </section>
+
+    <!-- TABEL LOG PENYIRAMAN -->
+    <section class="card table-card">
+      <div class="card-title">Riwayat Aktivitas Penyiraman</div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Pemicu / Keterangan</th>
+              <th>Kelembapan Saat Itu</th>
+            </tr>
+          </thead>
+          <tbody id="watering-table-body">
+            <tr>
+              <td colspan="3" class="text-center">Belum ada aktivitas penyiraman</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <p>Project Akhir Pemrograman Komputer - Teknologi Rekayasa Internet</p>
+  </footer>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
