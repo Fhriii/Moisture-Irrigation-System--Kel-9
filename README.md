@@ -40,5 +40,5 @@ uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ---
 
 ## Topik MQTT
-- **Data Sensor (ESP32 -> Backend & Web)**: `tri/smartsoil/data`
+- **Data Sensor (ESP32 -> Backend & Web)**: `tri/kel4/soil/data`
 - **Perintah Kontrol (Web/Backend -> ESP32)**: `tri/smartsoil/command`

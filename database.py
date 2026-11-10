@@ -57,10 +57,22 @@ class DatabaseManager:
         conn.close()
         return row["pump"] if row else "OFF"
 
+    def insert_watering_log(self, trigger: str, moisture: float):
+        """Menyimpan data riwayat aktivitas penyiraman secara manual/langsung."""
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO watering_log (timestamp, trigger, moisture_saat_itu)
+            VALUES (?, ?, ?)
+        """, (now_str, trigger, moisture))
+        conn.commit()
+        conn.close()
+
     def insert_sensor_log(self, moisture: float, status: str, pump: str, mode: str):
         """
         Menyimpan data pembacaan sensor dan mencatat log penyiraman otomatis
-        ketika status pompa berubah dari OFF ke ON.
+        ketika status pompa berubah dari OFF ke ON pada mode AUTO.
         """
         last_pump = self.get_last_pump_status()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -68,15 +80,15 @@ class DatabaseManager:
         conn = self.get_connection()
         cursor = conn.cursor()
 
-        # Simpan pembacaan sensor
+        # Simpan pembacaan sensor berkala
         cursor.execute("""
             INSERT INTO sensor_log (timestamp, moisture, status, pump, mode)
             VALUES (?, ?, ?, ?, ?)
         """, (now_str, moisture, status, pump, mode))
 
-        # Jika pompa sebelumnya OFF dan sekarang ON, catat ke watering_log
-        if last_pump == "OFF" and pump == "ON":
-            trigger = f"Penyiraman Dimulai ({mode})"
+        # Jika penyiraman otomatis terjadi pada mode AUTO (transisi OFF -> ON)
+        if last_pump == "OFF" and pump == "ON" and mode == "AUTO":
+            trigger = "Penyiraman Otomatis (Tanah Kering)"
             cursor.execute("""
                 INSERT INTO watering_log (timestamp, trigger, moisture_saat_itu)
                 VALUES (?, ?, ?)
