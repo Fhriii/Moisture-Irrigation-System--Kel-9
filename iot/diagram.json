@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "author": "Smart Soil Watering System",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": -15,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot",
+      "top": -120,
+      "left": -190,
+      "attrs": {
+        "value": "512"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledDry",
+      "top": -100,
+      "left": 215,
+      "attrs": {
+        "color": "red",
+        "label": "DRY"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "resDry",
+      "top": -65,
+      "left": 270,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledOk",
+      "top": -35,
+      "left": 215,
+      "attrs": {
+        "color": "green",
+        "label": "OK"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "resOk",
+      "top": 0,
+      "left": 270,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-a4988",
+      "id": "driver",
+      "top": 180,
+      "left": 220,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-stepper-motor",
+      "id": "motor",
+      "top": 205,
+      "left": 435,
+      "attrs": {
+        "size": "17",
+        "display": "angle"
+      }
+    }
+  ],
+  "connections": [
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["esp:35", "pot:SIG", "green", []],
+    ["esp:3V3", "pot:VCC", "red", []],
+    ["esp:GND.1", "pot:GND", "black", []],
+    ["esp:27", "resDry:1", "green", []],
+    ["resDry:2", "ledDry:A", "green", []],
+    ["ledDry:C", "esp:GND.1", "black", []],
+    ["esp:25", "resOk:1", "green", []],
+    ["resOk:2", "ledOk:A", "green", []],
+    ["ledOk:C", "esp:GND.1", "black", []],
+    ["esp:18", "driver:STEP", "green", []],
+    ["esp:19", "driver:DIR", "green", []],
+    ["esp:5", "driver:ENABLE", "green", []],
+    ["esp:3V3", "driver:VDD", "red", []],
+    ["esp:VIN", "driver:VMOT", "red", []],
+    ["esp:GND.1", "driver:GND", "black", []],
+    ["esp:3V3", "driver:RESET", "red", []],
+    ["driver:RESET", "driver:SLEEP", "red", []],
+    ["esp:GND.1", "driver:MS1", "black", []],
+    ["esp:GND.1", "driver:MS2", "black", []],
+    ["esp:GND.1", "driver:MS3", "black", []],
+    ["driver:2A", "motor:A+", "green", []],
+    ["driver:2B", "motor:A-", "green", []],
+    ["driver:1A", "motor:B+", "green", []],
+    ["driver:1B", "motor:B-", "green", []]
+  ],
+  "dependencies": {}
+}

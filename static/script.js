@@ -10,6 +10,7 @@ let currentMode = "AUTO";
 let currentPump = "OFF";
 let historyChart = null;
 let mqttClient = null;
+let rawWateringData = [];
 
 // ==========================================
 // 1. KONEKSI MQTT LEWAT BROWSER (MQTT.JS)
@@ -22,8 +23,10 @@ function connectMqtt() {
   mqttClient = mqtt.connect(MQTT_BROKER_WS, { clientId: clientId });
 
   mqttClient.on("connect", () => {
-    badge.textContent = "MQTT: Terhubung";
-    badge.className = "badge badge-connected";
+    if (badge) {
+      badge.textContent = "MQTT: Terhubung";
+      badge.className = "badge badge-connected";
+    }
     console.log("[MQTT Web] Terhubung. Menyimak topik:", TOPIC_DATA);
     mqttClient.subscribe(TOPIC_DATA);
   });
@@ -39,14 +42,18 @@ function connectMqtt() {
   });
 
   mqttClient.on("close", () => {
-    badge.textContent = "MQTT: Terputus";
-    badge.className = "badge badge-disconnected";
+    if (badge) {
+      badge.textContent = "MQTT: Terputus";
+      badge.className = "badge badge-disconnected";
+    }
   });
 
   mqttClient.on("error", (err) => {
     console.warn("[MQTT Web Error]", err);
-    badge.textContent = "MQTT: Terputus";
-    badge.className = "badge badge-disconnected";
+    if (badge) {
+      badge.textContent = "MQTT: Terputus";
+      badge.className = "badge badge-disconnected";
+    }
   });
 }
 
@@ -70,13 +77,11 @@ function updateRealtimeUI(data) {
   }
 
   // 3. Normalisasi Mode Sistem
-  // Hanya ubah mode jika data.mode didefinisikan secara eksplisit
   if (data.mode) {
     currentMode = String(data.mode).toUpperCase();
   }
 
   // 4. Update Status Pompa
-  // Jika sedang mode MANUAL, jangan biarkan pembacaan otomatis sensor mereset pompa
   if (currentMode !== "MANUAL") {
     currentPump = pump;
   } else if (data.mode === "MANUAL" && data.pump !== undefined) {
@@ -98,12 +103,23 @@ function updateRealtimeUI(data) {
     status = classifySoil(moisture);
   }
 
-  // Tampilkan Nilai Kelembapan
+  // Tampilkan Nilai Kelembapan Utama
   const valElem = document.getElementById("moisture-val");
   if (valElem) {
     valElem.textContent = moisture.toFixed(1);
   }
 
+  // Pill Subheader & Card Footer Kelembapan
+  const pillMoisture = document.getElementById("pill-moisture");
+  if (pillMoisture) {
+    pillMoisture.textContent = moisture.toFixed(0) + "%";
+  }
+  const cardMoistureText = document.getElementById("card-metric-moisture");
+  if (cardMoistureText) {
+    cardMoistureText.textContent = moisture.toFixed(0) + "%";
+  }
+
+  // Bar Progress
   const bar = document.getElementById("moisture-bar");
   if (bar) {
     const pct = Math.min(100, Math.max(0, moisture));
@@ -126,23 +142,46 @@ function updateRealtimeUI(data) {
     }
   }
 
-  // Status Pompa & Mode
+  // Status Pompa & Mode di Berbagai Komponen
   const pumpBadge = document.getElementById("pump-badge");
   if (pumpBadge) {
-    pumpBadge.textContent = pump;
-    pumpBadge.className = pump === "ON" ? "badge badge-on" : "badge badge-off";
+    pumpBadge.textContent = currentPump;
+    pumpBadge.className = currentPump === "ON" ? "badge badge-on" : "badge badge-off";
+  }
+  const pumpBadgeCtrl = document.getElementById("pump-badge-ctrl");
+  if (pumpBadgeCtrl) {
+    pumpBadgeCtrl.textContent = currentPump;
+    pumpBadgeCtrl.className = currentPump === "ON" ? "metric-val-dark badge-on-text" : "metric-val-dark badge-off-text";
+  }
+  const pillPump = document.getElementById("pill-pump");
+  if (pillPump) {
+    pillPump.textContent = currentPump;
   }
 
   const modeBadge = document.getElementById("mode-badge");
   if (modeBadge) {
-    modeBadge.textContent = mode;
+    modeBadge.textContent = currentMode;
+    modeBadge.className = "badge badge-neutral";
+  }
+  const modeBadgeCtrl = document.getElementById("mode-badge-ctrl");
+  if (modeBadgeCtrl) {
+    modeBadgeCtrl.textContent = currentMode;
+  }
+  const pillMode = document.getElementById("pill-mode");
+  if (pillMode) {
+    pillMode.textContent = currentMode;
   }
 
   // Update Timestamp Terakhir
   const now = new Date();
+  const timeStr = data.timestamp ? (data.timestamp.split(" ")[1] || data.timestamp) : now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const lastUpdateElem = document.getElementById("last-update");
   if (lastUpdateElem) {
-    lastUpdateElem.textContent = data.timestamp ? data.timestamp.split(" ")[1] || data.timestamp : now.toLocaleTimeString();
+    lastUpdateElem.textContent = timeStr;
+  }
+  const lastUpdateDevice = document.getElementById("last-update-device");
+  if (lastUpdateDevice) {
+    lastUpdateDevice.textContent = timeStr;
   }
 
   // Update Tombol Kontrol
@@ -150,7 +189,7 @@ function updateRealtimeUI(data) {
 
   // Masukkan titik baru ke Chart.js secara dinamis
   if (historyChart) {
-    const timeLabel = now.toLocaleTimeString();
+    const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     historyChart.data.labels.push(timeLabel);
     historyChart.data.datasets[0].data.push(moisture);
 
@@ -160,6 +199,9 @@ function updateRealtimeUI(data) {
       historyChart.data.datasets[0].data.shift();
     }
     historyChart.update();
+  } else {
+    // Jika historyChart belum terinisialisasi saat MQTT pertama kali masuk, inisialisasi sekarang
+    renderChart([now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })], [moisture]);
   }
 }
 
@@ -181,7 +223,7 @@ function updateControlButtons() {
     btnMode.textContent = "Ubah ke AUTO";
     btnSiram.disabled = false;
     btnSiram.textContent = currentPump === "ON" ? "Matikan Pompa" : "Nyalakan Pompa";
-    if (hint) hint.textContent = "*Mode MANUAL aktif. Anda memegang kendali penuh atas pompa.";
+    if (hint) hint.textContent = "*Mode MANUAL aktif. Kendali pompa sepenuhnya di tangan Anda.";
   } else {
     btnMode.textContent = "Ubah ke MANUAL";
     btnSiram.disabled = true;
@@ -201,6 +243,14 @@ function toggleMode() {
   if (modeBadge) {
     modeBadge.textContent = newMode;
   }
+  const modeBadgeCtrl = document.getElementById("mode-badge-ctrl");
+  if (modeBadgeCtrl) {
+    modeBadgeCtrl.textContent = newMode;
+  }
+  const pillMode = document.getElementById("pill-mode");
+  if (pillMode) {
+    pillMode.textContent = newMode;
+  }
 
   updateControlButtons();
   sendControlCommand(currentPump, newMode);
@@ -215,6 +265,15 @@ function togglePump() {
   if (pumpBadge) {
     pumpBadge.textContent = newPump;
     pumpBadge.className = newPump === "ON" ? "badge badge-on" : "badge badge-off";
+  }
+  const pumpBadgeCtrl = document.getElementById("pump-badge-ctrl");
+  if (pumpBadgeCtrl) {
+    pumpBadgeCtrl.textContent = newPump;
+    pumpBadgeCtrl.className = newPump === "ON" ? "metric-val-dark badge-on-text" : "metric-val-dark badge-off-text";
+  }
+  const pillPump = document.getElementById("pill-pump");
+  if (pillPump) {
+    pillPump.textContent = newPump;
   }
 
   updateControlButtons();
@@ -239,7 +298,7 @@ async function sendControlCommand(pump, mode) {
 }
 
 // ==========================================
-// 4. PEMANGGILAN REST API UNTUK DATA TERBARU, RIWAYAT & STATS
+// 4. PEMANGGILAN REST API & STATISTIK
 // ==========================================
 async function loadLatest() {
   try {
@@ -258,45 +317,116 @@ async function loadHistory() {
     const res = await fetch("/api/history?limit=30");
     const data = await res.json();
 
-    const labels = data.map(d => d.timestamp ? d.timestamp.split(" ")[1] : "");
-    const values = data.map(d => d.moisture);
-
-    renderChart(labels, values);
+    if (Array.isArray(data) && data.length > 0) {
+      const labels = data.map(d => d.timestamp ? (d.timestamp.split(" ")[1] || d.timestamp) : "");
+      const values = data.map(d => parseFloat(d.moisture) || 0);
+      renderChart(labels, values);
+    } else {
+      console.log("[loadHistory] Belum ada data riwayat dari backend, inisialisasi grafik kosong.");
+      renderChart([], []);
+    }
   } catch (err) {
     console.error("Gagal memuat history:", err);
+    if (!historyChart) {
+      renderChart([], []);
+    }
   }
 }
 
 function renderChart(labels, values) {
   const chartElem = document.getElementById("historyChart");
-  if (!chartElem) return;
+  if (!chartElem) {
+    console.warn("[renderChart] Element #historyChart tidak ditemukan!");
+    return;
+  }
   const ctx = chartElem.getContext("2d");
   if (historyChart) {
-    historyChart.destroy();
+    try {
+      historyChart.destroy();
+    } catch (e) {
+      console.warn("Error saat destroy historyChart:", e);
+    }
   }
+
+  // Buat gradient area fill halus modern
+  const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+  gradient.addColorStop(0, "rgba(16, 185, 129, 0.35)");
+  gradient.addColorStop(1, "rgba(16, 185, 129, 0.0)");
 
   historyChart = new Chart(ctx, {
     type: "line",
     data: {
-      labels: labels,
+      labels: labels || [],
       datasets: [{
         label: "Kelembapan Tanah (%)",
-        data: values,
-        borderColor: "#2d6a4f",
-        backgroundColor: "rgba(82, 183, 136, 0.15)",
+        data: values || [],
+        borderColor: "#10b981",
+        backgroundColor: gradient,
+        borderWidth: 2.5,
         fill: true,
-        tension: 0.3,
-        pointRadius: 3
+        tension: 0.4,
+        pointRadius: (values && values.length > 0) ? 3 : 0,
+        pointBackgroundColor: "#ffffff",
+        pointBorderColor: "#10b981",
+        pointBorderWidth: 2,
+        pointHoverRadius: 6,
+        pointHoverBackgroundColor: "#10b981",
+        pointHoverBorderColor: "#ffffff"
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false
+        },
+        tooltip: {
+          backgroundColor: "#0d1216",
+          titleColor: "#94a3b8",
+          bodyColor: "#10b981",
+          borderColor: "#1e2933",
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: false,
+          callbacks: {
+            label: function(context) {
+              return "Kelembapan: " + context.parsed.y + "%";
+            }
+          }
+        }
+      },
       scales: {
+        x: {
+          grid: {
+            display: false,
+            drawBorder: false
+          },
+          ticks: {
+            color: "#94a3b8",
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 7
+          }
+        },
         y: {
           min: 0,
           max: 100,
-          title: { display: true, text: "Kelembapan (%)" }
+          grid: {
+            color: "rgba(0, 0, 0, 0.04)",
+            borderDash: [5, 5],
+            drawBorder: false
+          },
+          ticks: {
+            stepSize: 20,
+            color: "#94a3b8",
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+            callback: function(val) {
+              return val + "%";
+            }
+          }
         }
       }
     }
@@ -317,45 +447,145 @@ async function loadStats() {
     if (minElem) minElem.textContent = s.min + " %";
     if (maxElem) maxElem.textContent = s.max + " %";
     if (trendElem) trendElem.textContent = s.trend;
+
+    // Sinkronkan Pill Subheader
+    const pillAvg = document.getElementById("pill-avg");
+    if (pillAvg) pillAvg.textContent = s.average + "%";
+
+    const pillMinMax = document.getElementById("pill-minmax");
+    if (pillMinMax) pillMinMax.textContent = s.min + "/" + s.max + "%";
+
+    // Update tinggi bar grafis dinamis di Card 2
+    animateVerticalBars(s.min, s.average, s.max);
   } catch (err) {
     console.error("Gagal memuat statistik:", err);
   }
 }
 
+function animateVerticalBars(min, avg, max) {
+  const b1 = document.getElementById("vbar-1");
+  const b2 = document.getElementById("vbar-2");
+  const b3 = document.getElementById("vbar-3");
+  const b4 = document.getElementById("vbar-4");
+  const b5 = document.getElementById("vbar-5");
+
+  if (b1 && b2 && b3 && b4 && b5) {
+    const baseMin = Math.max(15, Math.min(95, parseFloat(min) || 30));
+    const baseAvg = Math.max(15, Math.min(95, parseFloat(avg) || 50));
+    const baseMax = Math.max(15, Math.min(95, parseFloat(max) || 75));
+
+    b1.style.height = `${baseMin * 0.8}%`;
+    b2.style.height = `60%`; // Batas Aman 30%
+    b3.style.height = `${baseAvg}%`;
+    b4.style.height = `85%`; // Batas Basah 70%
+    b5.style.height = `${baseMax * 0.95}%`;
+  }
+}
+
+// ==========================================
+// 5. RIWAYAT PENYIRAMAN & LOG
+// ==========================================
 async function loadWatering() {
   try {
     const res = await fetch("/api/watering");
     const list = await res.json();
-
-    const tbody = document.getElementById("watering-table-body");
-    if (!tbody) return;
-
-    if (!list || list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="3" class="text-center">Belum ada aktivitas penyiraman</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = list.map(item => `
-      <tr>
-        <td>${item.timestamp}</td>
-        <td><strong>${item.trigger}</strong></td>
-        <td>${item.moisture_saat_itu}%</td>
-      </tr>
-    `).join("");
+    rawWateringData = list || [];
+    renderWateringTable(rawWateringData);
   } catch (err) {
     console.error("Gagal memuat log penyiraman:", err);
   }
 }
 
+function renderWateringTable(list) {
+  const tbody = document.getElementById("watering-table-body");
+  if (!tbody) return;
+
+  if (!list || list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada aktivitas penyiraman</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(item => `
+    <tr>
+      <td>${item.timestamp}</td>
+      <td><strong>${item.trigger}</strong></td>
+      <td><span class="badge badge-basah">${item.moisture_saat_itu}%</span></td>
+    </tr>
+  `).join("");
+}
+
+// Fitur Filter Search Bar
+function filterWateringTable(query) {
+  if (!query) {
+    renderWateringTable(rawWateringData);
+    return;
+  }
+  const q = query.toLowerCase();
+  const filtered = rawWateringData.filter(item => 
+    String(item.timestamp).toLowerCase().includes(q) ||
+    String(item.trigger).toLowerCase().includes(q) ||
+    String(item.moisture_saat_itu).toLowerCase().includes(q)
+  );
+
+  // Jika user mulai mencari, otomatis tampilkan container tabel log
+  const tableCont = document.getElementById("watering-table-container");
+  const visualStack = document.getElementById("watering-visual-stack");
+  const btnToggle = document.getElementById("btn-toggle-view");
+  if (tableCont && visualStack && btnToggle) {
+    tableCont.style.display = "block";
+    visualStack.style.display = "none";
+    btnToggle.textContent = "Balok Ringkasan";
+  }
+
+  renderWateringTable(filtered);
+}
+
+// Toggle Tampilan Card 5 (Stacked Bars vs Tabel Log)
+function toggleWateringView() {
+  const tableCont = document.getElementById("watering-table-container");
+  const visualStack = document.getElementById("watering-visual-stack");
+  const btn = document.getElementById("btn-toggle-view");
+
+  if (!tableCont || !visualStack || !btn) return;
+
+  if (tableCont.style.display === "block") {
+    tableCont.style.display = "none";
+    visualStack.style.display = "flex";
+    btn.textContent = "Buka Tabel Log";
+  } else {
+    tableCont.style.display = "block";
+    visualStack.style.display = "none";
+    btn.textContent = "Balok Ringkasan";
+  }
+}
+
+// Modal Help / Panduan
+function toggleHelpModal(event) {
+  if (event) event.preventDefault();
+  const modal = document.getElementById("help-modal");
+  if (modal) {
+    modal.classList.toggle("active");
+  }
+}
+
+// Refresh semua data sekaligus
+function refreshAllData() {
+  loadLatest();
+  loadHistory();
+  loadStats();
+  loadWatering();
+}
+
 // Inisialisasi awal saat halaman selesai dimuat
 window.addEventListener("DOMContentLoaded", () => {
+  renderChart([], []); // Buat kanvas grafik langsung siap sejak awal
   connectMqtt();
-  loadLatest();    // Muat data terakhir dari database SQLite langsung
+  loadLatest();
   loadHistory();
   loadStats();
   loadWatering();
 
-  // Polling data berkala untuk sinkronisasi jika WebSocket ada kendala
+  // Polling data berkala untuk sinkronisasi fallback jika WebSocket ada kendala
   setInterval(loadLatest, 3000);
   setInterval(loadStats, 5000);
   setInterval(loadWatering, 5000);
