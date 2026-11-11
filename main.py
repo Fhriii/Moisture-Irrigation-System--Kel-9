@@ -35,10 +35,16 @@ class CommandRequest(BaseModel):
 
 @app.get("/api/latest")
 def get_latest():
-    """Mengambil 1 data pembacaan sensor terbaru dari database."""
+    """Mengambil 1 data pembacaan sensor terbaru dari database beserta state kontrol aktif."""
     data = db.fetch_latest()
     if not data:
         return {"status": "NO_DATA", "message": "Belum ada data sensor dari ESP32"}
+
+    # Pastikan status mode dan pompa mengikuti state kontrol aktif sistem
+    data["mode"] = mqtt_handler.current_mode
+    if mqtt_handler.current_mode == "MANUAL":
+        data["pump"] = mqtt_handler.current_pump
+
     return data
 
 @app.get("/api/history")
@@ -63,6 +69,13 @@ def get_stats():
 def post_command(req: CommandRequest):
     """Mengirim perintah kontrol manual ke ESP32 melalui Class MQTTHandler."""
     success = mqtt_handler.send_command(req.pump, req.mode)
+
+    # Jika aksi manual menyalakan pompa, langsung catat ke riwayat penyiraman
+    if req.pump.upper() == "ON" and req.mode.upper() == "MANUAL":
+        latest = db.fetch_latest()
+        moisture = latest["moisture"] if latest else 0.0
+        db.insert_watering_log("Penyiraman Manual (Web Dashboard)", moisture)
+
     return {"success": success, "sent": req.dict()}
 
 # Sajikan file frontend statis

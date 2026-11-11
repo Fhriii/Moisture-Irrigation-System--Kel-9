@@ -19,6 +19,10 @@ class MQTTHandler:
         self.db = db_manager
         self.analyzer = analyzer
 
+        # State aktif sistem (dikelola oleh dashboard kontrol)
+        self.current_mode = "AUTO"
+        self.current_pump = "OFF"
+
         # Inisialisasi MQTT client
         self.client = mqtt.Client(client_id="PythonBackend_SmartSoil")
         self.client.on_connect = self._on_connect
@@ -39,15 +43,36 @@ class MQTTHandler:
             data = json.loads(payload_str)
 
             moisture = float(data.get("moisture", 0.0))
-            pump = str(data.get("pump", "OFF")).upper()
-            mode = str(data.get("mode", "AUTO")).upper()
 
-            # Jika field status kosong dari ESP32, klasifikasikan otomatis menggunakan class SoilAnalyzer
-            status = data.get("status")
-            if not status:
-                status = self.analyzer.classify(moisture)
+            # Normalisasi status pompa (menangani boolean true/false atau string ON/OFF)
+            raw_pump = data.get("pump")
+            if isinstance(raw_pump, bool):
+                pump = "ON" if raw_pump else "OFF"
+            elif str(raw_pump).upper() in ["ON", "TRUE", "1"]:
+                pump = "ON"
             else:
-                status = str(status).upper()
+                pump = "OFF"
+
+            # Pertahankan mode sistem aktif
+            raw_mode = data.get("mode")
+            if raw_mode:
+                mode = str(raw_mode).upper()
+                self.current_mode = mode
+            else:
+                mode = self.current_mode
+
+            # Jika sistem dalam mode MANUAL, status pompa mengikuti kontrol manual pengguna
+            if mode == "MANUAL":
+                pump = self.current_pump
+
+            # Normalisasi status tanah (mendukung DRY/OK dari ESP32 dan KERING/LEMBAB/BASAH)
+            raw_status = data.get("status")
+            if not raw_status or str(raw_status).upper() == "OK":
+                status = self.analyzer.classify(moisture)
+            elif str(raw_status).upper() == "DRY":
+                status = "KERING"
+            else:
+                status = str(raw_status).upper()
 
             # Simpan ke SQLite menggunakan class DatabaseManager
             self.db.insert_sensor_log(moisture, status, pump, mode)
@@ -67,7 +92,9 @@ class MQTTHandler:
     def send_command(self, pump: str, mode: str) -> bool:
         """Mengirim pesan perintah ke ESP32 melalui topik perintah."""
         try:
-            payload = json.dumps({"pump": pump, "mode": mode})
+            self.current_pump = pump.upper()
+            self.current_mode = mode.upper()
+            payload = json.dumps({"pump": self.current_pump, "mode": self.current_mode})
             self.client.publish(self.topic_command, payload)
             print(f"[COMMAND SENT] Ke {self.topic_command}: {payload}")
             return True
