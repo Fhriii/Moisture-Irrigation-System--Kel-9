@@ -39,7 +39,7 @@ Folder ini adalah proyek simulator MicroPython tersendiri. `main.py` adalah firm
 - Putar potensiometer untuk mengubah nilai ADC pada GPIO 35. Nilai awal di diagram adalah sekitar 50% kelembapan; di bawah 25% pompa menyala dan pada 30% atau lebih pompa mati kembali.
 - LED merah menandakan kondisi kering, LED hijau menandakan kondisi normal.
 - Motor stepper dipakai sebagai representasi pompa dan digerakkan melalui A4988.
-- Wi-Fi simulasi memakai `Wokwi-GUEST` tanpa password. Data MQTT dipublikasikan ke `broker.hivemq.com:1883`, topik `tri/kel4/soil/data`; perintah diterima di `tri/smartsoil/command`.
+- Wi-Fi simulasi memakai `Wokwi-GUEST` tanpa password. Data MQTT dipublikasikan ke `broker.hivemq.com:1883`, Client ID `esp32-soil-kel9-001`, topik `tri/kel9/soil/data`; perintah diterima di `tri/kel9/soil/command`.
 - Jika paket `umqtt.simple` belum tersedia, firmware tetap membaca sensor dan mengendalikan LED/motor. Serial Monitor akan menampilkan pesan bahwa MQTT dinonaktifkan. Jalankan kembali perintah instalasi paket, lalu reset simulator.
 
 Wokwi untuk VS Code memerlukan koneksi internet, ekstensi, dan lisensi Wokwi; simulasi tidak berjalan sepenuhnya offline.

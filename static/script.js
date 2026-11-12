@@ -2,8 +2,8 @@
 // KONFIGURASI MQTT WEBSOCKET & TOPIK
 // ==========================================
 const MQTT_BROKER_WS = "wss://broker.hivemq.com:8884/mqtt"; // Secure WebSocket HiveMQ
-const TOPIC_DATA = "tri/kel4/soil/data";
-const TOPIC_COMMAND = "tri/smartsoil/command";
+const TOPIC_DATA = "tri/kel9/soil/data";
+const TOPIC_COMMAND = "tri/kel9/soil/command";
 
 // State Sistem
 let currentMode = "AUTO";
@@ -540,7 +540,7 @@ function filterWateringTable(query) {
   renderWateringTable(filtered);
 }
 
-// Toggle Tampilan Card 5 (Stacked Bars vs Tabel Log)
+// Toggle Tampilan Card 4 (Tabel Log vs Stacked Bars)
 function toggleWateringView() {
   const tableCont = document.getElementById("watering-table-container");
   const visualStack = document.getElementById("watering-visual-stack");
@@ -548,7 +548,9 @@ function toggleWateringView() {
 
   if (!tableCont || !visualStack || !btn) return;
 
-  if (tableCont.style.display === "block") {
+  const isTableVisible = window.getComputedStyle(tableCont).display !== "none";
+
+  if (isTableVisible) {
     tableCont.style.display = "none";
     visualStack.style.display = "flex";
     btn.textContent = "Buka Tabel Log";

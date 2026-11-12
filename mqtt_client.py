@@ -1,4 +1,5 @@
 import json
+import uuid
 import paho.mqtt.client as mqtt
 
 # ==============================================================
@@ -23,9 +24,17 @@ class MQTTHandler:
         self.current_mode = "AUTO"
         self.current_pump = "OFF"
 
-        # Inisialisasi MQTT client
-        self.client = mqtt.Client(client_id="PythonBackend_SmartSoil")
+        # Inisialisasi MQTT client dengan Client ID unik acak agar tidak bentrok
+        unique_client_id = f"FastAPI_Backend_{uuid.uuid4().hex[:8]}"
+        try:
+            # Mendukung paho-mqtt versi 2.x
+            self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id=unique_client_id)
+        except Exception:
+            # Fallback untuk paho-mqtt versi 1.x
+            self.client = mqtt.Client(client_id=unique_client_id)
+
         self.client.on_connect = self._on_connect
+        self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
 
     def _on_connect(self, client, userdata, flags, rc):
@@ -35,6 +44,11 @@ class MQTTHandler:
             self.client.subscribe(self.topic_data)
         else:
             print(f"[MQTT ERROR] Gagal terhubung ke broker, kode: {rc}")
+
+    def _on_disconnect(self, client, userdata, rc):
+        """Callback ketika koneksi ke broker terputus."""
+        if rc != 0:
+            print(f"[MQTT DISCONNECT] Terputus tak terduga, kode: {rc}")
 
     def _on_message(self, client, userdata, msg):
         """Callback ketika pesan data sensor diterima dari ESP32."""

@@ -814,9 +814,19 @@ body {
   background: rgba(255, 255, 255, 0.15);
 }
 
-/* Stacked Visual Bars (Card 5) */
+/* Card Riwayat & Aktivitas Penyiraman (Card 4) */
+#riwayat-section {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+#riwayat-section .card-head-dark {
+  margin-bottom: 4px;
+}
+
+/* Stacked Visual Bars (Card 4 View Alternatif) */
 .stacked-bars-overview {
-  display: flex;
+  display: none; /* Default tersembunyi, dapat diaktifkan via tombol toggle */
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
@@ -877,13 +887,13 @@ body {
   margin-top: 6px;
 }
 
-/* Dark Table Container */
+/* Dark Table Container (Default Tampil) */
 .table-container-dark {
-  display: none; /* Can be toggled */
-  max-height: 190px;
+  display: block; /* Default tampil tabel log */
+  max-height: 210px;
   overflow-y: auto;
   border-radius: 14px;
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .table-container-dark::-webkit-scrollbar {
