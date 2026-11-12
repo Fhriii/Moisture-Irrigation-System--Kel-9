@@ -20,6 +20,10 @@ Project Akhir Mata Kuliah Pemrograman Komputer - Teknologi Rekayasa Internet.
 
 ## Cara Menjalankan di Komputer / Laptop
 
+### Menjalankan firmware ESP32 di Wokwi
+
+Panduan untuk menjalankan simulator MicroPython ESP32 dari VS Code, termasuk setup rangkaian, firmware, dan MQTT: [iot/README.md](iot/README.md).
+
 ### 1. Buat Virtual Environment & Install Dependensi
 Buka terminal di folder project ini:
 ```powershell
